@@ -125,8 +125,30 @@ Server-Sent Events or WebSockets instead of re-reading the whole log every secon
 | 1.6 Sniffer | Renamed to `packet_sniffer.py`. It applies the BPF filter, uses the shared extractor, forwards a hex payload for IoCs, and uses the same default broker as the rest of the system. |
 | 1.7 RCA agent | Untrusted packet bytes are fenced and escaped, SUPI/MSISDN values are redacted, requests have a timeout, reports go to `reports/`, and the endpoint is configurable (local LLM supported). |
 
-Verified: `pytest` (13 tests). A demo run detected 5 of 5 attack bursts with no benign-traffic alerts,
-p50 detection latency 0.18 ms, and isolation followed by re-admission, checked against a mock Ryu server.
+Verified: `pytest` (13 tests), and the end-to-end loop (alert → isolation → re-admission) against a mock
+Ryu server, with a p50 detection decision time of 0.18 ms.
+
+> **Correction.** An earlier version of this section said the demo "detected 5 of 5 attack bursts". That is true,
+> but it is not evidence of attack detection. The demo replays packets from the same capture the model was trained
+> on, and the model misses every attack *request*, new or from the capture (p ≈ 0.01). The fixes made the pipeline
+> run for real; they did not make the evaluation valid. See "Evaluation validity" below.
+
+### Evaluation validity (checks for the research paper)
+
+Reproduce with `python experiments/evaluation_validity.py`.
+
+| Check | Result | Meaning |
+|---|---|---|
+| Attack-labelled packets with any attack indicator | 19% (3,582 of 18,458) | Labels are per capture; most "attack" packets are normal protocol traffic |
+| Distinct attack HTTP requests in the capture | 5 (of 1,605 rows) | Training sets contain 0, 0 and 1 attack requests, so requests are learned as benign |
+| Test feature vectors also present in training | 96% | Scores measure memorisation |
+| Random forest vs federated MLP (same split) | F1 1.000 vs 0.947 | The neural network does not beat a simple baseline |
+| Random forest trained on one slice | F1 1.000 on all slices | Federated learning is not needed on this data |
+| New NoSQL-injection requests (`$ne`, `$regex`) | p(attack) ≈ 0.01, missed | The model does not generalise to the attack |
+
+Fix before publishing results: per-packet or per-flow labels, real benign traffic from the same testbed,
+stratified sampling by packet type, a time- or session-based split with de-duplicated feature vectors,
+held-out attack variants, baselines, and a non-IID setting where slices see different attack types.
 
 ---
 

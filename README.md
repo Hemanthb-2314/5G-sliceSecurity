@@ -93,9 +93,20 @@ Point the sniffer at `--broker <laptop IP>:9093`, and set `RYU_URL=http://<vm ip
 
 ## Known limitations
 
-- Benign training traffic is **generated**, and `malicious_data.csv` is labelled per capture, so it
-  contains some normal-looking packets. The reported F1 (~0.94) is on held-out data from the same sources. A labelled
-  Open5GS/free5GC + UERANSIM capture is needed for real-world numbers (roadmap 3.1).
+> **The detection results are not yet valid evidence of attack detection.**
+> Run `python experiments/evaluation_validity.py` to reproduce the checks below.
+
+- **The model does not detect attack requests.** The capture's 1,605 attack HTTP requests are only
+  5 distinct packets, and the training sets end up with almost none of them (0, 0 and 1 per slice) against
+  160–200 normal requests each. New injection requests, and the capture's own attack requests, all score
+  p(attack) ≈ 0.01. The demo's detections come from MongoDB and error-response packets that also appear in training.
+- **Labels are per capture, not per packet.** Only 19% of the packets labelled "attack" contain any attack
+  indicator. The rest are normal responses, HTTP/2 control frames and ordinary database lookups.
+- **The test set mostly repeats the training set.** 96% of test feature vectors also appear in training, so the
+  reported F1 (~0.94) measures memorisation. A random forest scores F1 = 1.000 on the same split, even when
+  trained on a single slice, so neither the neural network nor federated learning is shown to help yet.
+- Benign training traffic is **generated**. Real normal traffic from the same testbed (e.g. the 5GAD-2022 normal
+  captures) and a labelled free5GC/Open5GS + UERANSIM capture are needed for real-world numbers.
 - The model only knows one attack family (NoSQL injection against the NRF/UDR). DDoS and lateral
   movement need new training data.
 - The sniffer parses plaintext HTTP/1.1. HTTP/2 frames are flagged, but HPACK is not decoded, and TLS traffic is out of reach.
